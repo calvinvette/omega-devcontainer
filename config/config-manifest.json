@@ -1,0 +1,20 @@
+{
+  "ENGINE": {
+    "description": "OCI container engine",
+    "default": "podman",
+    "example": "docker",
+    "source": "Choose an executable on PATH.",
+    "pattern": "(?:docker|podman)",
+    "required": true,
+    "sensitive": false
+  },
+  "IMAGE": {
+    "description": "Local image tag",
+    "default": "localhost/omega-devcontainer:dev",
+    "example": "localhost/omega-devcontainer:test",
+    "source": "Choose a local OCI image name.",
+    "pattern": "[a-z0-9][a-z0-9._/-]*(?::[A-Za-z0-9_.-]+)?",
+    "required": true,
+    "sensitive": false
+  }
+}

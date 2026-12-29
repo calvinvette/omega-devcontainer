@@ -1,0 +1,87 @@
+#!/bin/bash
+set -euo pipefail
+umask 022
+# Each step also works on a restrictive checkout.
+fetch() {
+  local url=$1 sha=$2 file=$3
+  curl -fLsS --proto '=https' --retry 4 --retry-delay 2 --connect-timeout 20 "$url" -o "$file"
+  echo "$sha  $file" | sha256sum -c -
+}
+checkout() {
+  local repo=$1 ref=$2 dir=$3
+  git -c init.defaultBranch=main init -q "$dir"
+  git -C "$dir" remote add origin "https://github.com/$repo.git"
+  git -C "$dir" -c http.version=HTTP/1.1 fetch -q --depth=1 origin "$ref"
+  test "$(git -C "$dir" rev-parse FETCH_HEAD)" = "$ref"
+  git -C "$dir" -c advice.detachedHead=false checkout -q --detach FETCH_HEAD
+}
+runtimes() {
+  case "$(dpkg --print-architecture)" in
+    arm64)
+      arch=arm64 cpu=aarch64 nvim_cpu=arm64
+      node_sum=47740c479c839dec174bfffccda8207540211c4d33031759fa168472f2fa6420
+      uv_sum=8c02faed8eca1fba99194a9ee56c4795ff78d894bb28559cc2898257d7a88fef
+      nvim_sum=2b7008f7f7dbf794b5d9e9a21422d629b4e46df98954b67eca1e0700c21f98b8 ;;
+    amd64)
+      arch=x64 cpu=x86_64 nvim_cpu=x86_64
+      node_sum=382e7f8a496c242fcfa2063d23d7904cb5b0629a6cb059e26548f047511e41ae
+      uv_sum=5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9
+      nvim_sum=c5729f72f4e1928b5a986237f6b9e0751471724734389c3d6110dab857a805a0 ;;
+    *) echo "Supported architectures are linux/amd64 and linux/arm64" >&2; exit 1 ;;
+  esac
+  checkout nvm-sh/nvm 2c3c81460220c3164d991cfcd68f130dc85e25e2 "$NVM_DIR"
+  rm -rf "$NVM_DIR/.git"
+  local version=v26.15.1
+  fetch "https://nodejs.org/dist/$version/node-$version-linux-$arch.tar.xz" "$node_sum" /tmp/node.tar.xz
+  mkdir -p "$NVM_DIR/versions/node/$version" "$NVM_DIR/alias"
+  tar xJf /tmp/node.tar.xz --strip-components=1 -C "$NVM_DIR/versions/node/$version"
+  echo "$version" > "$NVM_DIR/alias/default"
+  chown -R vscode:vscode "$NVM_DIR"
+  fetch "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-$cpu-unknown-linux-gnu.tar.gz" "$uv_sum" /tmp/uv.tar.gz
+  tar xzf /tmp/uv.tar.gz --strip-components=1 -C /usr/local/bin
+  fetch "https://github.com/neovim/neovim/releases/download/v0.13.0/nvim-linux-$nvim_cpu.tar.gz" "$nvim_sum" /tmp/nvim.tar.gz
+  tar xzf /tmp/nvim.tar.gz --strip-components=1 -C /usr/local
+  rm /tmp/{node.tar.xz,uv.tar.gz,nvim.tar.gz}
+  node -v; uv --version; nvim --version | sed -n "1,4p"
+}
+agents() {
+  cd /opt/omega/tools
+  chown -R vscode:vscode .
+  runuser -u vscode -- env PATH="$PATH" npm ci --ignore-scripts --no-audit --no-fund --no-update-notifier
+  for pkg in @anthropic-ai/claude-code opencode-ai; do
+    runuser -u vscode -- env PATH="$PATH" npm rebuild --foreground-scripts "$pkg"
+  done
+  rm -rf /home/vscode/.npm
+  chown -R root:root .
+  for command in copilot codex claude opencode pi lefthook; do test -x "node_modules/.bin/$command"; done
+}
+plugins() {
+  local pack=/opt/omega/pack/omega/start
+  checkout mason-org/mason.nvim 2a6940af80375532e5e9e7c1f2fc6319a1b7a69d "$pack/mason.nvim"
+  checkout neovim/nvim-lspconfig 57a0b8f0d20062ba0f8bf821f02eec96c99461d9 "$pack/nvim-lspconfig"
+  checkout prabirshrestha/vim-lsp faded7c4f3715556864db4d52c95696eaa88d07f /opt/omega/vim-lsp
+  checkout christoomey/vim-tmux-navigator fb217852efb294a50a10507fc8d53709696b6e23 /opt/omega/navigator
+  checkout github/copilot.vim a12fd5672110c8aa7e3c8419e28c96943ca179be /opt/omega/copilot.vim
+  rm -rf "$pack"/*/.git /opt/omega/{vim-lsp,navigator,copilot.vim}/.git
+}
+# Keep references in shell startup files literal until login.
+# shellcheck disable=SC2016
+setup_user() {
+  chmod -R a+rX /opt/omega/config
+  chmod 755 /usr/local/bin/omega-*
+  install -d -o vscode -g vscode -m 700 /home/vscode/.omega
+  runuser -u vscode -- touch /home/vscode/.omega/.seed
+  for name in copilot codex claude opencode pi; do ln -sf omega-ai "/usr/local/bin/$name"; done
+  echo '[ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh" --no-use' >> /home/vscode/.bashrc
+  echo 'export PATH="$HOME/.local/bin:$PATH"' >> /home/vscode/.bashrc
+  # Debian login shells replace PATH before .bashrc.
+  echo 'export PATH="/opt/nvm/versions/node/v26.15.1/bin:/usr/local/bin:$PATH:/opt/omega/tools/node_modules/.bin"' > /etc/profile.d/omega.sh
+  runuser -u vscode -- env HOME=/home/vscode /usr/local/bin/omega-init
+}
+case "$1" in
+  runtimes) runtimes ;;
+  agents) agents ;;
+  plugins) plugins ;;
+  user) setup_user ;;
+  *) exit 2 ;;
+esac

@@ -1,0 +1,14 @@
+flowchart LR
+  Definition[devcontainer.json] --> Build[Dockerfile]
+  Definition --> Init[omega-init]
+  Build --> Packages[image/packages]
+  Build --> Install[image/install]
+  Install --> Lock[image/package-lock.json]
+  Install --> Init
+  Install --> Agent[omega-ai]
+  Agent --> Client[client.py]
+  Init --> Dotfiles[Editor and tmux defaults]
+  Skills[omega-skills] --> Init
+  Generate[scripts/render.py] --> Definition
+  Generate --> Build
+  Generate --> Pair[Consumer definition and Dockerfile]
