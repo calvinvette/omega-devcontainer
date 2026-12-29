@@ -304,6 +304,26 @@ def bridge(cfg):
             t.join()
 
 
+def local_mcp(tool, env, flags, root):
+    """Add stdio tools to this launch only, preserving user configuration."""
+    command = "/usr/local/bin/omega-mcp"
+    servers = {name: {"command": command, "args": [name]} for name in ("gortex", "hindsight")}
+    if tool == "codex":
+        for name in servers:
+            flags.extend(["-c", f'mcp_servers.{name}={{command="{command}",args=["{name}"]}}'])
+    elif tool == "claude":
+        flags.append("--mcp-config=" + json.dumps({"mcpServers": servers}))
+    elif tool == "copilot":
+        local = {k: v | {"type": "local", "tools": ["*"]} for k, v in servers.items()}
+        flags.extend(["--additional-mcp-config", json.dumps({"mcpServers": local})])
+    elif tool == "opencode":
+        config = json.loads(env["OPENCODE_CONFIG_CONTENT"])
+        config["mcp"] = {k: {"type": "local", "command": [command, k]} for k in servers}
+        env["OPENCODE_CONFIG_CONTENT"] = json.dumps(config)
+    elif tool == "pi":
+        (root / "mcp.json").write_text(json.dumps({"mcpServers": servers}))
+
+
 def environment(tool, cfg, api, base, ticket, root):
     model = cfg["model"]
     env = dict(os.environ)
@@ -417,6 +437,8 @@ def environment(tool, cfg, api, base, ticket, root):
         if skills.is_dir():
             (root / "skills").symlink_to(skills, target_is_directory=True)
         flags = ["--provider", "omega", "--model", model]
+    if env.get("OMEGA_MCP") == "1":
+        local_mcp(tool, env, flags, root)
     return env, flags
 
 

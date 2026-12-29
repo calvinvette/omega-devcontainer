@@ -55,7 +55,29 @@ agents() {
   chown -R root:root .
   for command in copilot codex claude opencode pi lefthook; do test -x "node_modules/.bin/$command"; done
 }
+context_tools() {
+  local arch digest version=v0.64.15
+  arch=$(dpkg --print-architecture)
+  case "$arch" in
+    amd64) digest=abab7496c329b02ab6927db2a8a129824c14f1948b50f0ddcf98ca12dd7ea181 ;;
+    arm64) digest=28b1ca297a1249ba650e400da67c60ec61a69e8c09a330008dedafa36efa13e6 ;;
+    *) echo "Unsupported Gortex architecture: $arch" >&2; exit 1 ;;
+  esac
+  fetch "https://github.com/zzet/gortex/releases/download/$version/gortex_linux_$arch.tar.gz" "$digest" /tmp/gortex.tar.gz
+  tar xzf /tmp/gortex.tar.gz --no-same-owner -C /usr/local/bin gortex
+  mkdir -p /usr/local/share/doc/gortex
+  tar xzf /tmp/gortex.tar.gz --no-same-owner -C /usr/local/share/doc/gortex LICENSE.md
+  rm /tmp/gortex.tar.gz
+
+  checkout calvinvette/hindsight-local-memory 72ed203eba72cc6238feec1ffeab52e62b487de1 /tmp/hlm
+  printf '%s\n' setuptools==80.9.0 wheel==0.45.1 > /tmp/hlm.constraints
+  uv venv --offline --python /usr/bin/python3 /opt/omega/hindsight
+  uv pip install --no-cache --python /opt/omega/hindsight/bin/python --no-deps \
+    --build-constraint /tmp/hlm.constraints /tmp/hlm
+  rm -rf /tmp/hlm /tmp/hlm.constraints
+}
 plugins() {
+  context_tools
   local pack=/opt/omega/pack/omega/start
   checkout mason-org/mason.nvim 2a6940af80375532e5e9e7c1f2fc6319a1b7a69d "$pack/mason.nvim"
   checkout neovim/nvim-lspconfig 57a0b8f0d20062ba0f8bf821f02eec96c99461d9 "$pack/nvim-lspconfig"
@@ -68,7 +90,8 @@ plugins() {
 # shellcheck disable=SC2016
 setup_user() {
   chmod -R a+rX /opt/omega/config
-  chmod 755 /usr/local/bin/omega-*
+  chmod 755 /usr/local/bin/omega-* /usr/local/bin/agent-mem
+  ln -s agent-mem /usr/local/bin/agent-mem-mcp
   install -d -o vscode -g vscode -m 700 /home/vscode/.omega
   runuser -u vscode -- touch /home/vscode/.omega/.seed
   for name in copilot codex claude opencode pi; do ln -sf omega-ai "/usr/local/bin/$name"; done

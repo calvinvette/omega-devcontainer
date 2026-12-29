@@ -1,0 +1,6 @@
+#!/bin/bash
+# Keep upstream CLI and Content-Length MCP entry points in the same private store.
+set -euo pipefail
+umask 077
+export HINDSIGHT_DB="${HINDSIGHT_DB:-$HOME/.omega/hindsight/agent-mem.db}"
+exec /opt/omega/hindsight/bin/python -I -B "/opt/omega/hindsight/bin/${0##*/}" "$@"

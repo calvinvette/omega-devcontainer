@@ -8,6 +8,7 @@ trap 'tmux -L omega-check kill-server 2>/dev/null || true; rm -rf "$work"' EXIT
 cd "$work"
 git -c init.defaultBranch=main init -q
 echo 'answer: int = 42' > check.py
+timeout 90 python3 -B /smoke/context_tools.py
 printf '[project]\nname="check"\nversion="0.0.1"\n' > pyproject.toml
 for tool in gcc g++ make git tar vim nvim tmux clangd bash-language-server gopls pyright-langserver typescript-language-server rust-analyzer yaml-language-server vscode-json-language-server uv bwrap lefthook java mvn; do command -v "$tool" >/dev/null; done
 test "$(node -v)" = v26.15.1

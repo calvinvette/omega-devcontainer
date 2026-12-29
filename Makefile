@@ -3,7 +3,7 @@ CONFIG_SCRIPT ?= ./scripts/config-manager
 UV ?= uv
 PY := .venv/bin/python
 RUN := python3 -B scripts/containers.py
-SRC := image/config/client.py scripts
+SRC := image/config/*.py scripts
 .PHONY: help configure-init configure-setup configure-setup-ci configure-status configure-edit configure-update
 .PHONY: install dev test test-cov lint lint-fix format type-check quality clean
 .PHONY: docker-build docker-run docker-tag docker-push docker-build-push smoke deploy-image deploy
