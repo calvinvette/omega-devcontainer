@@ -3,6 +3,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -106,6 +107,43 @@ class Client(unittest.TestCase):
                 self.assertNotIn(self.cfg["key"], str((env, opts)))
                 self.assertNotIn("ticket", str(opts))
 
+    def test_local_mcp_is_opt_in_and_scoped_to_each_launch(self):
+        command = "/usr/local/bin/omega-mcp"
+        for tool in client.AGENTS:
+            for enabled in (False, True):
+                root = self.home / f"{tool}-{enabled}"
+                root.mkdir()
+                scope = {"HOME": str(self.home), "OMEGA_MCP": "1" if enabled else "0"}
+                with self.subTest(tool=tool, enabled=enabled), patch.dict(os.environ, scope):
+                    env, flags = client.environment(
+                        tool, self.cfg, "responses", "http://127.0.0.1:55", "ticket", root
+                    )
+                    if not enabled:
+                        self.assertNotIn(
+                            command, str(flags) + env.get("OPENCODE_CONFIG_CONTENT", "")
+                        )
+                        self.assertFalse((root / "mcp.json").exists())
+                        continue
+                    if tool == "codex":
+                        settings = "\n".join(f for f in flags if f.startswith("mcp_servers."))
+                        servers = tomllib.loads(settings)["mcp_servers"]
+                    elif tool == "opencode":
+                        servers = json.loads(env["OPENCODE_CONFIG_CONTENT"])["mcp"]
+                    elif tool == "pi":
+                        servers = json.loads((root / "mcp.json").read_bytes())["mcpServers"]
+                    elif tool == "claude":
+                        servers = json.loads(flags[0].removeprefix("--mcp-config="))["mcpServers"]
+                    else:
+                        self.assertEqual(flags[0], "--additional-mcp-config")
+                        servers = json.loads(flags[1])["mcpServers"]
+                    self.assertEqual(set(servers), {"gortex", "hindsight"})
+                    for name, server in servers.items():
+                        args = server["command"]
+                        if tool != "opencode":
+                            args = [args, *server["args"]]
+                        self.assertEqual(args, [command, name])
+                        self.assertNotIn("ticket", str(server))
+
     def test_denied_api_never_spawns(self):
         client.save(self.cfg)
         with (
@@ -138,6 +176,11 @@ class GeneratedDefinition(unittest.TestCase):
             self.assertIn("a" * 40, (path / "Dockerfile").read_text())
             config = json.loads((path / "devcontainer.json").read_bytes())
             self.assertEqual(config["build"]["context"], ".")
+            servers = config["customizations"]["vscode"]["mcp"]["servers"]
+            for name in ("gortex", "hindsight"):
+                self.assertEqual(servers[name]["type"], "stdio")
+                self.assertEqual(servers[name]["command"], "/usr/local/bin/omega-mcp")
+                self.assertEqual(servers[name]["args"], [name])
             self.assertFalse(any("KEY" in name or "TOKEN" in name for name in config["remoteEnv"]))
             subprocess.run([*args, "--check"], check=True)
             (path / "Dockerfile").write_text("my change\n")

@@ -5,9 +5,12 @@ cd "$HOME"
 mkdir -p .omega .config .local/share .omega/nvim-data .omega/nvim-state .config/nvim .local/state
 test -w .omega || { echo 'Check the owner of the per-project .omega volume.' >&2; exit 1; }
 chmod 700 .omega
+mkdir -p .omega/gortex .omega/hindsight
+chmod 700 .omega/gortex .omega/hindsight
 link() {
   if [[ ! -e "$2" && ! -L "$2" ]]; then ln -s "$1" "$2"; fi
 }
+link "$HOME/.omega/gortex" .gortex
 link /opt/omega/config/init.lua .config/nvim/init.lua
 link /opt/omega/config/vimrc .vimrc
 link /opt/omega/config/tmux.conf .tmux.conf

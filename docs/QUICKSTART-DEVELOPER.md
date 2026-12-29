@@ -27,6 +27,31 @@ Use `nvim` or `vim`. Python, TypeScript and JavaScript, shell, C and C++, Go, Ru
 
 Customize `~/.omega/nvim.lua`, `~/.omega/vimrc` or `~/.omega/tmux.conf`. The per-project volume retains these files, Neovim data, the router profile and installed skills. Avoid sharing it between users. Keep a separate Python environment for host tools when the container uses a different architecture or Python path.
 
+## Local code search and memory
+
+Rebuild an existing DevContainer to install [Gortex](https://github.com/zzet/gortex) and [Hindsight Local Memory](https://github.com/calvinvette/hindsight-local-memory). Both run inside the container without an inference server. They use the workspace's private `~/.omega` volume. The Platform root and its submodules share one volume when opened together. A separately opened clone has its own volume.
+
+```sh
+gortex version
+agent-mem init
+agent-mem ingest --text 'Build the release from the Platform root.'
+agent-mem search --query 'release'
+```
+
+Gortex manages a separate in-container graph under `~/.omega/gortex`. To index a trusted repository, open its root inside the container, check `gortex repos` and run `gortex track . --wait` only if you want a new tracked root. Use `gortex status` to inspect progress. MCP starts the local daemon on demand. The image leaves the host daemon, its store and your repository instructions alone. Reopening a worktree does not require another registration.
+
+Hindsight keeps the SQLite database at `~/.omega/hindsight/agent-mem.db`. `agent-mem bridge` accepts line-delimited JSON. The CLI supports `--db` or `HINDSIGHT_DB` for an explicit alternative. The managed MCP connection always uses the workspace store. It excludes database overrides and file import/export. Store only approved material. This setup does not capture conversations automatically or send the database to a remote service.
+
+VS Code receives two stdio entries. Review them in **MCP: List Servers** before granting trust. For other MCP clients use `/usr/local/bin/omega-mcp` with the single argument `gortex` or `hindsight`. The Hindsight adapter supports newline-delimited MCP clients. The upstream `agent-mem-mcp` command uses Content-Length framing.
+
+After router setup, enable both local tools for one terminal session inside the container. Replace `codex` with `claude`, `copilot`, `opencode` or `pi` as needed.
+
+```sh
+OMEGA_MCP=1 codex
+```
+
+For a shell-wide preference run `export OMEGA_MCP=1`. Run `unset OMEGA_MCP` to stop injecting the two servers on subsequent launches. Tool output can enter a model request. Choose an approved model and review permissions before sharing project code or memories. The environment switch controls the supplied terminal launchers. VS Code manages trust separately.
+
 ## Authorize terminal agents
 
 Ask the operator for the HTTPS router URL, Identity issuer, an authorized alias and context size. These are the only four Omega settings forwarded from the host. Export before reopening, or supply them in the shell before setup. The example uses a local NInfer route that serves all three APIs.

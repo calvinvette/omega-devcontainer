@@ -1,0 +1,12 @@
+#!/bin/bash
+# Local MCP children do not need a router session, provider keys or host sockets.
+set -euo pipefail
+umask 077
+clean=(/usr/bin/env -i HOME="$HOME" LANG=C.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin)
+case "${1:-}" in
+  gortex) exec "${clean[@]}" /usr/local/bin/gortex mcp ;;
+  hindsight)
+    exec "${clean[@]}" HINDSIGHT_DB="$HOME/.omega/hindsight/agent-mem.db" \
+      /opt/omega/hindsight/bin/python -I -B /opt/omega/config/hindsight_mcp.py ;;
+  *) echo 'Usage: omega-mcp gortex|hindsight' >&2; exit 2 ;;
+esac
