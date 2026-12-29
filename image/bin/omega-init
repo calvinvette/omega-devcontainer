@@ -1,0 +1,23 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+cd "$HOME"
+mkdir -p .omega .config .local/share .omega/nvim-data .omega/nvim-state .config/nvim .local/state
+test -w .omega || { echo 'Check the owner of the per-project .omega volume.' >&2; exit 1; }
+chmod 700 .omega
+link() {
+  if [[ ! -e "$2" && ! -L "$2" ]]; then ln -s "$1" "$2"; fi
+}
+link /opt/omega/config/init.lua .config/nvim/init.lua
+link /opt/omega/config/vimrc .vimrc
+link /opt/omega/config/tmux.conf .tmux.conf
+link "$HOME/.omega/nvim-data" .local/share/nvim
+link "$HOME/.omega/nvim-state" .local/state/nvim
+if [[ -d .omega/agents/skills ]]; then link "$HOME/.omega/agents" .agents; fi
+for dir in .codex .claude .pi/agent .config/opencode; do
+  mkdir -p "$dir"
+  if [[ -d "$HOME/.agents/skills" ]]; then link "$HOME/.agents/skills" "$dir/skills"; fi
+done
+if [[ -t 1 ]]; then
+  echo 'Omega tools ready. Run omega-ai --help for router setup.'
+fi

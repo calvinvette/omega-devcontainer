@@ -1,0 +1,37 @@
+set nocompatible
+set number termguicolors hidden
+set runtimepath^=/opt/omega/navigator
+set runtimepath^=/opt/omega/vim-lsp
+if $OMEGA_COPILOT_VIM ==# '1'
+  set runtimepath^=/opt/omega/copilot.vim
+endif
+filetype plugin indent on
+syntax enable
+function! s:Server(name, cmd, types) abort
+  if executable(a:cmd[0])
+    call lsp#register_server({'name': a:name, 'cmd': a:cmd, 'allowlist': a:types})
+  endif
+endfunction
+function! s:Register() abort
+  call s:Server('pyright', ['pyright-langserver','--stdio'], ['python'])
+  call s:Server('ts_ls', ['typescript-language-server','--stdio'], ['typescript','typescriptreact','javascript','javascriptreact'])
+  call s:Server('bashls', ['bash-language-server','start'], ['sh','bash'])
+  call s:Server('clangd', ['clangd'], ['c','cpp'])
+  call s:Server('gopls', ['gopls'], ['go'])
+  call s:Server('rust_analyzer', ['rust-analyzer'], ['rust'])
+  call s:Server('jsonls', ['vscode-json-language-server','--stdio'], ['json','jsonc'])
+  call s:Server('yamlls', ['yaml-language-server','--stdio'], ['yaml'])
+  call s:Server('html', ['vscode-html-language-server','--stdio'], ['html'])
+  call s:Server('cssls', ['vscode-css-language-server','--stdio'], ['css','scss'])
+endfunction
+augroup omega_lsp
+  autocmd!
+  autocmd User lsp_setup call <SID>Register()
+  autocmd User lsp_buffer_enabled setlocal omnifunc=lsp#complete
+  autocmd User lsp_buffer_enabled nmap <buffer> gd <plug>(lsp-definition)
+  autocmd User lsp_buffer_enabled nmap <buffer> K <plug>(lsp-hover)
+augroup END
+source /opt/omega/config/agents.vim
+if filereadable(expand('~/.omega/vimrc'))
+  source ~/.omega/vimrc
+endif

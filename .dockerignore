@@ -1,0 +1,7 @@
+**
+!image/
+!image/**
+image/node_modules/
+image/**/__pycache__/
+image/**/*.pyc
+image/.env*

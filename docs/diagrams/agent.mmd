@@ -1,0 +1,21 @@
+sequenceDiagram
+  actor Developer
+  participant Client as omega-ai
+  participant Agent as Terminal CLI
+  participant Bridge as Loopback bridge
+  participant Router
+  Developer->>Client: Start CLI or use Omega in Vim
+  Client->>Router: Discover authorized protocols
+  alt No matching protocol
+    Client-->>Developer: Ask for a compatible alias
+  else Available
+    Client->>Bridge: Bind ephemeral loopback port
+    Client->>Agent: Set local endpoint and short-lived ticket
+    Agent->>Bridge: POST selected model and ticket
+    Bridge->>Bridge: Check ticket, model and session
+    Bridge->>Router: Forward JSON with router authorization
+    Router-->>Bridge: JSON, stream or error status
+    Bridge-->>Agent: Relay response
+    Agent-->>Developer: Show result
+    Client->>Bridge: Close on agent exit
+  end

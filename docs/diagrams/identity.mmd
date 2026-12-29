@@ -1,0 +1,24 @@
+sequenceDiagram
+  actor Developer
+  participant Client as omega-ai
+  participant Id as Omega Identity
+  participant Router
+  participant State as Owner-only profile
+  Developer->>Client: login with issuer and alias
+  Client->>Id: Request device code
+  Id-->>Client: Verification URL and code
+  Developer->>Id: Approve in browser
+  Client->>Id: Poll for tokens
+  Id-->>Client: Access and refresh tokens
+  Client->>Router: GET /v1/models
+  Router-->>Client: Authorized aliases
+  alt Selected alias is available
+    Client->>State: Atomically save session
+    Client->>Id: Refresh near expiry under lock
+    Client->>State: Replace tokens
+  else Missing role or model
+    Client-->>Developer: Explain denial and retain previous profile
+  end
+  Developer->>Client: logout
+  Client->>State: Remove profile
+  Client->>Id: Revoke refresh token

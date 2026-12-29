@@ -1,0 +1,21 @@
+flowchart TB
+  subgraph Host
+    Repo[Project checkout] --> Editor[VS Code or Dev Container CLI]
+    State[(Per-project volume)]
+  end
+  subgraph Container
+    Shell[Non-root shell and tmux]
+    Editors[Vim and Neovim] --> LSP[Local language servers]
+    Agents[Copilot · Codex · Claude Code · OpenCode · Pi]
+    Bridge[omega-ai loopback bridge]
+    Shell --> Editors
+    Shell --> Agents
+    Editors -->|Omega| Agents
+    Agents -->|Per-process ticket| Bridge
+  end
+  Editor -->|Build pinned recipe| Shell
+  State ---|Preferences and session| Bridge
+  Bridge -->|Device login and refresh| Id[Omega Identity]
+  Bridge -->|Authenticated HTTPS| Router[Omega LLM Router]
+  Router --> Local[Local model]
+  Router -.->|Opt-in and role| Cloud[Approved cloud model]

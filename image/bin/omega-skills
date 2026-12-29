@@ -1,0 +1,23 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+dest="$HOME/.omega/agents"
+rev=7e4c949b369d9ec2f951a1008a1f257e116a9022
+if [[ -e "$HOME/.agents" || -L "$HOME/.agents" ]]; then
+  if [[ "$HOME/.agents" -ef "$dest" ]]; then omega-init; exit 0; fi
+  echo 'Preserving existing ~/.agents. No files changed.' >&2
+  exit 0
+fi
+mkdir -p "$HOME/.omega"
+if [[ ! -e "$dest" ]]; then
+  work=$(mktemp -d "$HOME/.omega/clone.XXXXXXXX")
+  trap 'rm -rf -- "$work"' EXIT
+  git clone --no-checkout --filter=blob:none https://github.com/calvinvette/agentic-skills.git "$work"
+  git -C "$work" -c advice.detachedHead=false checkout --detach "$rev"
+  test "$(git -C "$work" rev-parse HEAD)" = "$rev"
+  test -d "$work/skills"
+  mv -T "$work" "$dest"
+  trap - EXIT
+fi
+ln -s "$dest" "$HOME/.agents"
+omega-init
